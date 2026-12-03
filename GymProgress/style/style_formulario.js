@@ -1,40 +1,44 @@
-import {Button, StyleSheet} from 'react-native';
+import { StyleSheet } from 'react-native';
+import { colors, spacing, radii } from '../src/theme/theme';
 
 export const styles = StyleSheet.create({
   contenedor: {
     flexGrow: 1,
-    backgroundColor: '#000000',
+    backgroundColor: colors.background,
     alignItems: 'center',
-    justifyContent: 'center', 
-    padding: 40,
+    justifyContent: 'center',
+    padding: spacing.xl,
   },
 
   etiqueta: {
-    color: '#fff',
-    fontSize: 18,
-    fontWeight: 'bold',
-    marginBottom: 10,
+    color: colors.textSecondary,
+    fontSize: 16,
+    fontWeight: '700',
+    marginBottom: spacing.xs,
   },
+
   entrada: {
-    color: '#fff',
+    color: colors.textPrimary,
+    backgroundColor: colors.surfaceElevated,
     fontSize: 16,
     borderWidth: 1,
-    borderColor: '#FF3D00',
-    marginBottom: 20,
-    padding: 10,
+    borderColor: colors.borderStrong,
+    marginBottom: spacing.md,
+    padding: spacing.sm,
     width: '80%',
-    borderRadius: 5
+    borderRadius: radii.md,
   },
 
   titulo: {
-    color: '#fff',
+    color: colors.textPrimary,
     fontSize: 24,
-    fontWeight: 'bold',
-    marginBottom: 20,
+    fontWeight: '700',
+    marginBottom: spacing.md,
   },
 
   Button: {
-    backgroundColor: '#f32121',
-    padding: 10,
+    backgroundColor: colors.primary,
+    padding: spacing.sm,
+    borderRadius: radii.md,
   },
 });
