@@ -1,14 +1,34 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Text, View, TextInput, ScrollView, Button, Alert } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
-import AsyncStorage from '@react-native-async-storage/async-storage';
+import { loadExercises, appendExercise } from './src/services/storageService';
 import { styles } from './style/style_formulario';
+
+const DEFAULT_EXERCISES = [
+  { id: 1, nombre: 'Press de Banca', peso: 60, repeticiones: 10, nuevo_objetivo_repeticiones: 12 }
+];
 
 export default function App() { 
   
-  const [ejercicios, setEjercicios] = useState([
-    { id: 1, nombre: 'Press de Banca', peso: 60, repeticiones: 10, nuevo_objetivo_repeticiones: 12 }
-  ]);
+  const [ejercicios, setEjercicios] = useState(DEFAULT_EXERCISES);
+
+  // Hydrate persisted exercises on mount without overwriting existing storage data
+  useEffect(() => {
+    let isMounted = true;
+
+    async function hydrateExercises() {
+      const storedExercises = await loadExercises(DEFAULT_EXERCISES);
+      if (isMounted) {
+        setEjercicios(storedExercises);
+      }
+    }
+
+    hydrateExercises();
+
+    return () => {
+      isMounted = false;
+    };
+  }, []);
 
   // Esta función recibe el nuevo arreglo completo
   const agregarejercicios = (nuevaListaDeEjercicios) => {
@@ -19,8 +39,6 @@ export default function App() {
   const [peso, setPeso] = useState('');
   const [repeticiones, setRepeticiones] = useState('');
   const [nuevo_objetivo_repeticiones, setNuevo_Objetivo_Repeticiones] = useState('');
-  
-  const id_fecha_actual = new Date().toLocaleDateString();
 
   const boton_registrar = async () => {
     if (!nombre || !peso || !repeticiones || !nuevo_objetivo_repeticiones) {
@@ -30,23 +48,20 @@ export default function App() {
     
     const nuevalista = {
       id: new Date().getTime(),
-      fecha: id_fecha_actual, 
+      fecha: new Date().toLocaleDateString(), 
       nombre, 
       peso, 
       repeticiones, 
       nuevo_objetivo_repeticiones
     };
-    //Funcion para juntar el nuevo ejercicio con los anteriores, creando un nuevo arreglo completo
-    const ejerciciosActualizados = [...ejercicios, nuevalista];
 
-    agregarejercicios(ejerciciosActualizados);
-    
-    //Guardamos en la memoria del teléfono
-    try {
-      const jsonstring = JSON.stringify(ejerciciosActualizados); 
-      await AsyncStorage.setItem('ejercicios', jsonstring); 
-    } catch (error) {
-      console.log('Hubo un error guardando en la memoria:', error);
+    // Safely append to persisted storage before updating UI state
+    const result = await appendExercise(nuevalista, ejercicios);
+    agregarejercicios(result.exercises);
+
+    if (!result.ok) {
+      Alert.alert('Error', 'Hubo un problema guardando en la memoria del teléfono.');
+      return;
     }
 
     guardarEjercicio();
