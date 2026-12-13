@@ -1,19 +1,84 @@
-import { Text, View, ScrollView, StyleSheet } from 'react-native';
+import { useState, useEffect } from 'react';
+import {
+  Text,
+  View,
+  TextInput,
+  Pressable,
+  ScrollView,
+  Alert,
+  StyleSheet,
+} from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { useUser } from '../context/UserContext';
 import { colors, spacing, radii, typography } from '../theme/theme';
 
 export default function ProfileScreen() {
+  const { userName, updateUserName } = useUser();
+  const [nameInput, setNameInput] = useState(userName);
+  const [isSaving, setIsSaving] = useState(false);
+
+  useEffect(() => {
+    setNameInput(userName);
+  }, [userName]);
+
+  const handleSaveName = async () => {
+    const trimmed = nameInput.trim();
+    if (!trimmed) {
+      Alert.alert('Nombre requerido', 'Ingresa un nombre válido para tu perfil.');
+      return;
+    }
+
+    setIsSaving(true);
+    const result = await updateUserName(trimmed);
+    setIsSaving(false);
+
+    if (!result.ok) {
+      Alert.alert('Error', 'No se pudo actualizar tu nombre.');
+      return;
+    }
+
+    Alert.alert('¡Perfil actualizado!', `Tu saludo ahora mostrará "${result.profile.name}".`);
+  };
+
   return (
     <ScrollView
       style={styles.screen}
       contentContainerStyle={styles.contentContainer}
+      keyboardShouldPersistTaps="handled"
     >
       <View style={styles.profileCard}>
         <View style={styles.avatar}>
           <Ionicons name="person" size={34} color={colors.primary} />
         </View>
-        <Text style={styles.name}>Atleta GymProgress</Text>
+        <Text style={styles.name}>{userName || 'Atleta GymProgress'}</Text>
         <Text style={styles.role}>Perfil local · Modo Oscuro Global activo</Text>
+      </View>
+
+      <View style={styles.infoCard}>
+        <Text style={styles.cardTitle}>Saludo personalizado</Text>
+        <Text style={styles.label}>Tu nombre</Text>
+        <TextInput
+          style={styles.input}
+          placeholder="Ej. Kevin"
+          placeholderTextColor={colors.textMuted}
+          value={nameInput}
+          onChangeText={setNameInput}
+          autoCapitalize="words"
+          maxLength={40}
+        />
+        <Pressable
+          style={({ pressed }) => [
+            styles.saveButton,
+            pressed && styles.saveButtonPressed,
+            isSaving && styles.saveButtonDisabled,
+          ]}
+          onPress={handleSaveName}
+          disabled={isSaving}
+        >
+          <Text style={styles.saveButtonText}>
+            {isSaving ? 'Guardando...' : 'Guardar nombre'}
+          </Text>
+        </Pressable>
       </View>
 
       <View style={styles.infoCard}>
@@ -32,13 +97,6 @@ export default function ProfileScreen() {
           <Text style={styles.infoLabel}>Almacenamiento</Text>
           <Text style={styles.infoValue}>AsyncStorage local</Text>
         </View>
-      </View>
-
-      <View style={styles.infoCard}>
-        <Text style={styles.cardTitle}>Próximamente (Épica 6)</Text>
-        <Text style={styles.cardDescription}>
-          Aquí podrás configurar tu nombre y preferencias para el saludo personalizado de bienvenida.
-        </Text>
       </View>
     </ScrollView>
   );
@@ -94,6 +152,38 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     marginBottom: spacing.md,
   },
+  label: {
+    ...typography.label,
+    marginBottom: spacing.xs,
+  },
+  input: {
+    backgroundColor: colors.surfaceElevated,
+    color: colors.textPrimary,
+    fontSize: 16,
+    borderWidth: 1,
+    borderColor: colors.borderStrong,
+    borderRadius: radii.md,
+    paddingHorizontal: spacing.md,
+    paddingVertical: 12,
+    marginBottom: spacing.md,
+  },
+  saveButton: {
+    backgroundColor: colors.primary,
+    borderRadius: radii.md,
+    paddingVertical: 12,
+    alignItems: 'center',
+  },
+  saveButtonPressed: {
+    backgroundColor: colors.primaryPressed,
+  },
+  saveButtonDisabled: {
+    opacity: 0.7,
+  },
+  saveButtonText: {
+    color: colors.onPrimary,
+    fontSize: 15,
+    fontWeight: '700',
+  },
   infoRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -124,10 +214,5 @@ const styles = StyleSheet.create({
     height: 1,
     backgroundColor: colors.border,
     marginVertical: spacing.md,
-  },
-  cardDescription: {
-    color: colors.textSecondary,
-    fontSize: 14,
-    lineHeight: 20,
   },
 });
