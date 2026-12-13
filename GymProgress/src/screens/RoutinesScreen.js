@@ -2,7 +2,7 @@ import { useState, useCallback, useMemo } from 'react';
 import { Text, View, ScrollView, Pressable, Alert, StyleSheet } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
-import { loadExercises, appendExercise } from '../services/storageService';
+import { loadExercises, appendExercise, deleteExerciseById } from '../services/storageService';
 import {
   DEFAULT_ROUTINE_TEMPLATES,
   loadRoutineTemplates,
@@ -61,8 +61,8 @@ export default function RoutinesScreen({ navigation }) {
 
   const handleDeleteTemplate = (template) => {
     Alert.alert(
-      'Eliminar plantilla',
-      `¿Seguro que deseas eliminar "${template.name}"? Tus entrenamientos guardados en el historial no se borrarán.`,
+      '¿Eliminar rutina?',
+      'Esta acción no se puede deshacer',
       [
         { text: 'Cancelar', style: 'cancel' },
         {
@@ -75,6 +75,30 @@ export default function RoutinesScreen({ navigation }) {
               return;
             }
             setTemplates(result.templates);
+          },
+        },
+      ]
+    );
+  };
+
+  const handleDeleteExercise = (exercise) => {
+    if (!exercise) return;
+
+    Alert.alert(
+      '¿Eliminar ejercicio?',
+      'Esta acción no se puede deshacer',
+      [
+        { text: 'Cancelar', style: 'cancel' },
+        {
+          text: 'Eliminar',
+          style: 'destructive',
+          onPress: async () => {
+            const result = await deleteExerciseById(exercise.id, exercises);
+            if (!result.ok) {
+              Alert.alert('Error', 'No se pudo eliminar el ejercicio del dispositivo.');
+              return;
+            }
+            setExercises(result.exercises);
           },
         },
       ]
@@ -153,61 +177,72 @@ export default function RoutinesScreen({ navigation }) {
 
         <Text style={styles.sectionTitle}>Plantillas disponibles ({templates.length})</Text>
 
-        {templates.map((template) => (
-          <View key={template.id} style={styles.templateCard}>
-            <View style={styles.templateHeader}>
-              <View style={styles.templateTitleBlock}>
-                <View style={styles.templateNameRow}>
-                  <Text style={styles.templateName}>{template.name}</Text>
-                  <View
-                    style={[
-                      styles.typePill,
-                      !template.isPreset && styles.customPill,
-                    ]}
-                  >
-                    <Text
+        {templates.length === 0 ? (
+          <View style={styles.emptyCard}>
+            <Text style={styles.emptyText}>
+              No tienes plantillas activas. Crea una plantilla personalizada arriba.
+            </Text>
+          </View>
+        ) : (
+          templates.map((template) => (
+            <View key={template.id} style={styles.templateCard}>
+              <View style={styles.templateHeader}>
+                <View style={styles.templateTitleBlock}>
+                  <View style={styles.templateNameRow}>
+                    <Text style={styles.templateName}>{template.name}</Text>
+                    <View
                       style={[
-                        styles.typePillText,
-                        !template.isPreset && styles.customPillText,
+                        styles.typePill,
+                        !template.isPreset && styles.customPill,
                       ]}
                     >
-                      {template.isPreset ? 'Base' : 'Propia'}
-                    </Text>
+                      <Text
+                        style={[
+                          styles.typePillText,
+                          !template.isPreset && styles.customPillText,
+                        ]}
+                      >
+                        {template.isPreset ? 'Base' : 'Propia'}
+                      </Text>
+                    </View>
                   </View>
+                  <Text style={styles.templateGroup}>{template.muscleGroup}</Text>
                 </View>
-                <Text style={styles.templateGroup}>{template.muscleGroup}</Text>
-              </View>
 
-              {!template.isPreset ? (
                 <Pressable
+                  style={({ pressed }) => [
+                    styles.deleteButton,
+                    pressed && styles.deleteButtonPressed,
+                  ]}
                   onPress={() => handleDeleteTemplate(template)}
                   hitSlop={8}
+                  accessibilityLabel="Eliminar rutina"
                 >
-                  <Ionicons name="trash-outline" size={20} color={colors.danger} />
+                  <Ionicons name="trash-outline" size={17} color={colors.dangerMuted} />
                 </Pressable>
-              ) : null}
-            </View>
+              </View>
 
-            <View style={styles.exercisePreviewList}>
-              {(template.exercises || []).map((exercise) => (
-                <Text key={exercise.id} style={styles.exercisePreviewItem}>
-                  • {exercise.name} ({exercise.defaultWeight || '0'} kg · {exercise.defaultReps || '0'} reps)
-                </Text>
-              ))}
-            </View>
+              <View style={styles.exercisePreviewList}>
+                {(template.exercises || []).map((exercise) => (
+                  <Text key={exercise.id} style={styles.exercisePreviewItem}>
+                    • {exercise.name} ({exercise.defaultWeight || '0'} kg · {exercise.defaultReps || '0'} reps)
+                  </Text>
+                ))}
+              </View>
 
-            <Pressable
-              style={({ pressed }) => [
-                styles.startButton,
-                pressed && styles.startButtonPressed,
-              ]}
-              onPress={() => handleStartSession(template)}
-            >
-              <Ionicons name="play" size={16} color={colors.onPrimary} />
-              <Text style={styles.startButtonText}>Iniciar sesión</Text>
-            </Pressable>
-          </View>
-        ))}
+              <Pressable
+                style={({ pressed }) => [
+                  styles.startButton,
+                  pressed && styles.startButtonPressed,
+                ]}
+                onPress={() => handleStartSession(template)}
+              >
+                <Ionicons name="play" size={16} color={colors.onPrimary} />
+                <Text style={styles.startButtonText}>Iniciar sesión</Text>
+              </Pressable>
+            </View>
+          ))
+        )}
 
         <Text style={[styles.sectionTitle, styles.historyHeading]}>
           Historial registrado ({exercises.length})
@@ -232,6 +267,7 @@ export default function RoutinesScreen({ navigation }) {
                 previousPR={previousPR}
                 overallPR={overallPR}
                 onQuickLogSet={handleQuickLogSet}
+                onDelete={handleDeleteExercise}
                 isQuickLogging={quickLoggingId === exercise.id}
               />
             );
@@ -365,6 +401,17 @@ const styles = StyleSheet.create({
   templateGroup: {
     ...typography.caption,
     marginTop: 4,
+  },
+  deleteButton: {
+    width: 32,
+    height: 32,
+    borderRadius: radii.sm,
+    backgroundColor: colors.dangerSoft,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  deleteButtonPressed: {
+    opacity: 0.75,
   },
   exercisePreviewList: {
     backgroundColor: colors.surfaceElevated,

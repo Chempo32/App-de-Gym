@@ -27,6 +27,8 @@ export const colors = {
   successSoft: 'rgba(34, 197, 94, 0.16)',
   warning: '#F59E0B',
   danger: '#EF4444',
+  dangerMuted: '#F87171',
+  dangerSoft: 'rgba(239, 68, 68, 0.14)',
 };
 
 export const spacing = {

@@ -13,7 +13,7 @@ import {
 import { useFocusEffect } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
 import { useUser } from '../context/UserContext';
-import { loadExercises, appendExercise } from '../services/storageService';
+import { loadExercises, appendExercise, deleteExerciseById } from '../services/storageService';
 import ExerciseCard from '../components/ExerciseCard';
 import { getExercisePRInsights, normalizeExerciseName } from '../utils/workoutMetrics';
 import { colors, spacing, radii, typography } from '../theme/theme';
@@ -206,6 +206,76 @@ export default function HomeScreen({ route, navigation }) {
     );
   };
 
+  const handleDeleteExercise = (exercise) => {
+    if (!exercise) return;
+
+    Alert.alert(
+      '¿Eliminar ejercicio?',
+      'Esta acción no se puede deshacer',
+      [
+        { text: 'Cancelar', style: 'cancel' },
+        {
+          text: 'Eliminar',
+          style: 'destructive',
+          onPress: async () => {
+            const result = await deleteExerciseById(exercise.id, exercises);
+            if (!result.ok) {
+              Alert.alert('Error', 'No se pudo eliminar el ejercicio del dispositivo.');
+              return;
+            }
+            setExercises(result.exercises);
+          },
+        },
+      ]
+    );
+  };
+
+  const handleRemoveSessionExercise = (templateExercise) => {
+    if (!activeSession || !templateExercise) return;
+
+    Alert.alert(
+      '¿Eliminar ejercicio?',
+      'Esta acción no se puede deshacer',
+      [
+        { text: 'Cancelar', style: 'cancel' },
+        {
+          text: 'Eliminar',
+          style: 'destructive',
+          onPress: () => {
+            const remainingExercises = (activeSession.exercises || []).filter(
+              (item) => item.id !== templateExercise.id
+            );
+            const updatedCompleted = completedTemplateIds.filter(
+              (id) => id !== templateExercise.id
+            );
+            setCompletedTemplateIds(updatedCompleted);
+
+            if (remainingExercises.length === 0) {
+              handleFinishSession();
+              return;
+            }
+
+            setActiveSession({
+              ...activeSession,
+              exercises: remainingExercises,
+            });
+
+            if (selectedTemplateExerciseId === templateExercise.id) {
+              const nextPending = remainingExercises.find(
+                (item) => !updatedCompleted.includes(item.id)
+              );
+              if (nextPending) {
+                preloadExerciseToForm(nextPending);
+              } else {
+                setSelectedTemplateExerciseId(null);
+              }
+            }
+          },
+        },
+      ]
+    );
+  };
+
   return (
     <KeyboardAvoidingView
       style={styles.screen}
@@ -264,47 +334,63 @@ export default function HomeScreen({ route, navigation }) {
               const isCompleted = completedTemplateIds.includes(item.id);
 
               return (
-                <Pressable
+                <View
                   key={item.id}
                   style={[
                     styles.sessionExerciseRow,
                     isSelected && styles.sessionExerciseRowSelected,
                     isCompleted && styles.sessionExerciseRowCompleted,
                   ]}
-                  onPress={() => preloadExerciseToForm(item)}
                 >
-                  <Ionicons
-                    name={
-                      isCompleted
-                        ? 'checkmark-circle'
-                        : isSelected
-                          ? 'radio-button-on'
-                          : 'ellipse-outline'
-                    }
-                    size={20}
-                    color={
-                      isCompleted
-                        ? colors.success
-                        : isSelected
-                          ? colors.primary
-                          : colors.textMuted
-                    }
-                  />
-                  <View style={styles.sessionExerciseInfo}>
-                    <Text
-                      style={[
-                        styles.sessionExerciseName,
-                        isCompleted && styles.sessionExerciseNameDone,
-                      ]}
-                    >
-                      {item.name}
-                    </Text>
-                    <Text style={styles.sessionExerciseMeta}>
-                      Sugerido: {item.defaultWeight || '0'} kg · {item.defaultReps || '0'} reps ·
-                      Meta {item.defaultTargetReps || '0'}
-                    </Text>
-                  </View>
-                </Pressable>
+                  <Pressable
+                    style={styles.sessionExerciseSelectArea}
+                    onPress={() => preloadExerciseToForm(item)}
+                  >
+                    <Ionicons
+                      name={
+                        isCompleted
+                          ? 'checkmark-circle'
+                          : isSelected
+                            ? 'radio-button-on'
+                            : 'ellipse-outline'
+                      }
+                      size={20}
+                      color={
+                        isCompleted
+                          ? colors.success
+                          : isSelected
+                            ? colors.primary
+                            : colors.textMuted
+                      }
+                    />
+                    <View style={styles.sessionExerciseInfo}>
+                      <Text
+                        style={[
+                          styles.sessionExerciseName,
+                          isCompleted && styles.sessionExerciseNameDone,
+                        ]}
+                      >
+                        {item.name}
+                      </Text>
+                      <Text style={styles.sessionExerciseMeta}>
+                        Sugerido: {item.defaultWeight || '0'} kg · {item.defaultReps || '0'} reps ·
+                        Meta {item.defaultTargetReps || '0'}
+                      </Text>
+                    </View>
+                  </Pressable>
+
+                  <Pressable
+                    style={({ pressed }) => [
+                      styles.sessionDeleteButton,
+                      pressed && styles.sessionDeleteButtonPressed,
+                    ]}
+                    onPress={() => handleRemoveSessionExercise(item)}
+                    hitSlop={8}
+                    accessibilityLabel="Eliminar ejercicio de la sesión"
+                  >
+                    <Ionicons name="trash-outline" size={16} color={colors.dangerMuted} />
+                  </Pressable>
+                </View>
               );
             })}
           </View>
@@ -404,22 +490,31 @@ export default function HomeScreen({ route, navigation }) {
           </View>
         </View>
 
-        {displayedExercises.map((exercise) => {
-          const normalizedKey = normalizeExerciseName(exercise.nombre);
-          const previousPR = prInsights.previousPRByEntryId[String(exercise.id)] ?? null;
-          const overallPR = prInsights.overallMaxByName[normalizedKey] ?? null;
+        {displayedExercises.length === 0 ? (
+          <View style={styles.emptyCard}>
+            <Text style={styles.emptyText}>
+              No tienes ejercicios registrados todavía. Registra uno arriba o inicia una plantilla.
+            </Text>
+          </View>
+        ) : (
+          displayedExercises.map((exercise) => {
+            const normalizedKey = normalizeExerciseName(exercise.nombre);
+            const previousPR = prInsights.previousPRByEntryId[String(exercise.id)] ?? null;
+            const overallPR = prInsights.overallMaxByName[normalizedKey] ?? null;
 
-          return (
-            <ExerciseCard
-              key={exercise.id}
-              exercise={exercise}
-              previousPR={previousPR}
-              overallPR={overallPR}
-              onQuickLogSet={handleQuickLogSet}
-              isQuickLogging={quickLoggingId === exercise.id}
-            />
-          );
-        })}
+            return (
+              <ExerciseCard
+                key={exercise.id}
+                exercise={exercise}
+                previousPR={previousPR}
+                overallPR={overallPR}
+                onQuickLogSet={handleQuickLogSet}
+                onDelete={handleDeleteExercise}
+                isQuickLogging={quickLoggingId === exercise.id}
+              />
+            );
+          })
+        )}
       </ScrollView>
     </KeyboardAvoidingView>
   );
@@ -545,8 +640,25 @@ const styles = StyleSheet.create({
     borderColor: colors.success,
     backgroundColor: colors.successSoft,
   },
+  sessionExerciseSelectArea: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+  },
   sessionExerciseInfo: {
     flex: 1,
+  },
+  sessionDeleteButton: {
+    width: 30,
+    height: 30,
+    borderRadius: radii.sm,
+    backgroundColor: colors.dangerSoft,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  sessionDeleteButtonPressed: {
+    opacity: 0.75,
   },
   sessionExerciseName: {
     color: colors.textPrimary,
@@ -638,5 +750,17 @@ const styles = StyleSheet.create({
     color: colors.primary,
     fontSize: 13,
     fontWeight: '700',
+  },
+  emptyCard: {
+    backgroundColor: colors.surface,
+    borderRadius: radii.md,
+    borderWidth: 1,
+    borderColor: colors.border,
+    padding: spacing.lg,
+  },
+  emptyText: {
+    color: colors.textSecondary,
+    fontSize: 15,
+    textAlign: 'center',
   },
 });
