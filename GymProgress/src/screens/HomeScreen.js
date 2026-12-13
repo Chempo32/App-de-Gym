@@ -15,7 +15,9 @@ import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../context/ThemeContext';
 import { useUser } from '../context/UserContext';
 import { loadExercises, appendExercise, deleteExerciseById } from '../services/storageService';
+import { usePetProgress } from '../hooks/usePetProgress';
 import ExerciseCard from '../components/ExerciseCard';
+import GymPetCard from '../components/GymPetCard';
 import { getExercisePRInsights, normalizeExerciseName } from '../utils/workoutMetrics';
 import { spacing, radii } from '../theme/theme';
 
@@ -103,6 +105,7 @@ export default function HomeScreen({ route, navigation }) {
 
   const prInsights = useMemo(() => getExercisePRInsights(exercises), [exercises]);
   const displayedExercises = useMemo(() => [...exercises].reverse(), [exercises]);
+  const petProgress = usePetProgress(exercises);
 
   const handleFinishSession = () => {
     setActiveSession(null);
@@ -308,6 +311,8 @@ export default function HomeScreen({ route, navigation }) {
             <Text style={styles.templatesShortcutText}>Plantillas</Text>
           </Pressable>
         </View>
+
+        <GymPetCard pet={petProgress} />
 
         {activeSession ? (
           <View style={styles.sessionCard}>
