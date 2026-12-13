@@ -100,3 +100,31 @@ export async function appendExercise(newExercise, fallbackExercises = []) {
     error: saveResult.error,
   };
 }
+
+/**
+ * Safely deletes a single exercise by id from AsyncStorage under the existing 'ejercicios' key.
+ * Persists an empty array if the last item is removed so deleted defaults do not reappear.
+ */
+export async function deleteExerciseById(exerciseId, fallbackExercises = []) {
+  const readResult = await readStoredExercises();
+
+  // Never overwrite the stored key if reading failed or existing data could not be parsed.
+  if (readResult.corrupted || readResult.error) {
+    return {
+      exercises: fallbackExercises,
+      ok: false,
+      error: readResult.error || new Error('Existing storage data could not be read safely.'),
+    };
+  }
+
+  const baseExercises = readResult.exists ? readResult.exercises : fallbackExercises;
+  const targetId = String(exerciseId);
+  const updatedExercises = baseExercises.filter((item) => String(item?.id) !== targetId);
+  const saveResult = await saveExercises(updatedExercises);
+
+  return {
+    exercises: updatedExercises,
+    ok: saveResult.ok,
+    error: saveResult.error,
+  };
+}

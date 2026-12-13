@@ -1,7 +1,8 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
-// Dedicated key for routine templates so the historical 'ejercicios' key stays untouched.
+// Dedicated keys for routine templates so the historical 'ejercicios' key stays untouched.
 export const ROUTINE_TEMPLATES_STORAGE_KEY = 'gymprogress_routine_templates';
+export const HIDDEN_PRESET_TEMPLATES_STORAGE_KEY = 'gymprogress_hidden_preset_templates';
 
 export const DEFAULT_ROUTINE_TEMPLATES = [
   {
@@ -190,13 +191,39 @@ async function readStoredCustomTemplates() {
   }
 }
 
+async function readHiddenPresetIds() {
+  try {
+    const rawValue = await AsyncStorage.getItem(HIDDEN_PRESET_TEMPLATES_STORAGE_KEY);
+    if (rawValue === null) {
+      return [];
+    }
+    const parsed = JSON.parse(rawValue);
+    if (!Array.isArray(parsed)) {
+      return [];
+    }
+    return parsed.filter((id) => typeof id === 'string');
+  } catch (error) {
+    console.log('Error reading hidden preset template ids:', error);
+    return [];
+  }
+}
+
+function getVisiblePresets(hiddenPresetIds) {
+  const hiddenSet = new Set(hiddenPresetIds);
+  return DEFAULT_ROUTINE_TEMPLATES.filter((preset) => !hiddenSet.has(preset.id));
+}
+
 /**
- * Loads preset templates (Push, Pull, Legs) combined with any user-created custom templates.
+ * Loads visible preset templates combined with any user-created custom templates.
  */
 export async function loadRoutineTemplates() {
-  const readResult = await readStoredCustomTemplates();
+  const [readResult, hiddenPresetIds] = await Promise.all([
+    readStoredCustomTemplates(),
+    readHiddenPresetIds(),
+  ]);
+  const visiblePresets = getVisiblePresets(hiddenPresetIds);
   const customTemplates = !readResult.corrupted ? readResult.templates : [];
-  return [...DEFAULT_ROUTINE_TEMPLATES, ...customTemplates];
+  return [...visiblePresets, ...customTemplates];
 }
 
 /**
@@ -204,10 +231,13 @@ export async function loadRoutineTemplates() {
  * without overwriting previously stored custom templates or touching 'ejercicios'.
  */
 export async function saveRoutineTemplate(templateInput) {
+  const hiddenPresetIds = await readHiddenPresetIds();
+  const visiblePresets = getVisiblePresets(hiddenPresetIds);
+
   if (!templateInput || typeof templateInput.name !== 'string' || !templateInput.name.trim()) {
     return {
       ok: false,
-      templates: DEFAULT_ROUTINE_TEMPLATES,
+      templates: visiblePresets,
       error: new Error('Template name is required.'),
     };
   }
@@ -219,7 +249,7 @@ export async function saveRoutineTemplate(templateInput) {
   if (validExercises.length === 0) {
     return {
       ok: false,
-      templates: DEFAULT_ROUTINE_TEMPLATES,
+      templates: visiblePresets,
       error: new Error('Template must include at least one exercise.'),
     };
   }
@@ -228,7 +258,7 @@ export async function saveRoutineTemplate(templateInput) {
   if (readResult.corrupted || readResult.error) {
     return {
       ok: false,
-      templates: DEFAULT_ROUTINE_TEMPLATES,
+      templates: visiblePresets,
       error: readResult.error || new Error('Existing templates storage could not be read safely.'),
     };
   }
@@ -254,28 +284,63 @@ export async function saveRoutineTemplate(templateInput) {
     return {
       ok: true,
       template: normalized,
-      templates: [...DEFAULT_ROUTINE_TEMPLATES, ...updatedCustomTemplates],
+      templates: [...visiblePresets, ...updatedCustomTemplates],
       error: null,
     };
   } catch (error) {
     console.log('Error saving routine template to device storage:', error);
     return {
       ok: false,
-      templates: [...DEFAULT_ROUTINE_TEMPLATES, ...readResult.templates],
+      templates: [...visiblePresets, ...readResult.templates],
       error,
     };
   }
 }
 
 /**
- * Deletes a user-created custom routine template by id without touching presets or 'ejercicios'.
+ * Deletes either a preset template (by hiding it persistently) or a custom template by id,
+ * without touching historical workouts stored under 'ejercicios'.
  */
 export async function deleteRoutineTemplate(templateId) {
-  const readResult = await readStoredCustomTemplates();
+  const [readResult, hiddenPresetIds] = await Promise.all([
+    readStoredCustomTemplates(),
+    readHiddenPresetIds(),
+  ]);
+
+  const isPresetId = DEFAULT_ROUTINE_TEMPLATES.some((preset) => preset.id === templateId);
+
+  if (isPresetId) {
+    const updatedHiddenIds = hiddenPresetIds.includes(templateId)
+      ? hiddenPresetIds
+      : [...hiddenPresetIds, templateId];
+    const visiblePresets = getVisiblePresets(updatedHiddenIds);
+    const customTemplates = !readResult.corrupted ? readResult.templates : [];
+
+    try {
+      await AsyncStorage.setItem(
+        HIDDEN_PRESET_TEMPLATES_STORAGE_KEY,
+        JSON.stringify(updatedHiddenIds)
+      );
+      return {
+        ok: true,
+        templates: [...visiblePresets, ...customTemplates],
+        error: null,
+      };
+    } catch (error) {
+      console.log('Error hiding preset routine template:', error);
+      return {
+        ok: false,
+        templates: [...getVisiblePresets(hiddenPresetIds), ...customTemplates],
+        error,
+      };
+    }
+  }
+
+  const visiblePresets = getVisiblePresets(hiddenPresetIds);
   if (readResult.corrupted || readResult.error) {
     return {
       ok: false,
-      templates: DEFAULT_ROUTINE_TEMPLATES,
+      templates: visiblePresets,
       error: readResult.error || new Error('Existing templates storage could not be read safely.'),
     };
   }
@@ -289,14 +354,14 @@ export async function deleteRoutineTemplate(templateId) {
     );
     return {
       ok: true,
-      templates: [...DEFAULT_ROUTINE_TEMPLATES, ...updatedCustomTemplates],
+      templates: [...visiblePresets, ...updatedCustomTemplates],
       error: null,
     };
   } catch (error) {
     console.log('Error deleting routine template from device storage:', error);
     return {
       ok: false,
-      templates: [...DEFAULT_ROUTINE_TEMPLATES, ...readResult.templates],
+      templates: [...visiblePresets, ...readResult.templates],
       error,
     };
   }

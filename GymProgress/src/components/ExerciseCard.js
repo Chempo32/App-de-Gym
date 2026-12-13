@@ -8,6 +8,7 @@ export default function ExerciseCard({
   previousPR = null,
   overallPR = null,
   onQuickLogSet,
+  onDelete,
   isQuickLogging = false,
 }) {
   const currentWeight = parseSafeNumber(exercise?.peso, 0);
@@ -39,19 +40,35 @@ export default function ExerciseCard({
           ) : null}
         </View>
 
-        <View style={[styles.prBadge, isNewPR && styles.newPrBadge]}>
-          <Ionicons
-            name="trophy-outline"
-            size={13}
-            color={isNewPR ? colors.success : colors.primary}
-          />
-          <Text style={[styles.prBadgeText, isNewPR && styles.newPrBadgeText]}>
-            {prReference !== null
-              ? isNewPR
-                ? `Nuevo PR · Ant: ${previousPR} kg`
-                : `PR ant: ${prReference} kg`
-              : `PR: ${currentWeight} kg`}
-          </Text>
+        <View style={styles.headerActions}>
+          <View style={[styles.prBadge, isNewPR && styles.newPrBadge]}>
+            <Ionicons
+              name="trophy-outline"
+              size={13}
+              color={isNewPR ? colors.success : colors.primary}
+            />
+            <Text style={[styles.prBadgeText, isNewPR && styles.newPrBadgeText]}>
+              {prReference !== null
+                ? isNewPR
+                  ? `Nuevo PR · Ant: ${previousPR} kg`
+                  : `PR ant: ${prReference} kg`
+                : `PR: ${currentWeight} kg`}
+            </Text>
+          </View>
+
+          {onDelete ? (
+            <Pressable
+              style={({ pressed }) => [
+                styles.deleteButton,
+                pressed && styles.deleteButtonPressed,
+              ]}
+              onPress={() => onDelete(exercise)}
+              hitSlop={8}
+              accessibilityLabel="Eliminar ejercicio"
+            >
+              <Ionicons name="trash-outline" size={16} color={colors.dangerMuted} />
+            </Pressable>
+          ) : null}
         </View>
       </View>
 
@@ -125,6 +142,22 @@ const styles = StyleSheet.create({
   dateText: {
     ...typography.caption,
     marginTop: 2,
+  },
+  headerActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xs,
+  },
+  deleteButton: {
+    width: 30,
+    height: 30,
+    borderRadius: radii.sm,
+    backgroundColor: colors.dangerSoft,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  deleteButtonPressed: {
+    opacity: 0.75,
   },
   prBadge: {
     flexDirection: 'row',
