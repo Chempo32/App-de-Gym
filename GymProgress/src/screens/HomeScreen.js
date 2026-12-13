@@ -12,11 +12,12 @@ import {
 } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
+import { useTheme } from '../context/ThemeContext';
 import { useUser } from '../context/UserContext';
 import { loadExercises, appendExercise, deleteExerciseById } from '../services/storageService';
 import ExerciseCard from '../components/ExerciseCard';
 import { getExercisePRInsights, normalizeExerciseName } from '../utils/workoutMetrics';
-import { colors, spacing, radii, typography } from '../theme/theme';
+import { spacing, radii } from '../theme/theme';
 
 export const DEFAULT_EXERCISES = [
   {
@@ -37,6 +38,8 @@ function getTimeGreeting() {
 
 export default function HomeScreen({ route, navigation }) {
   const { userName } = useUser();
+  const { colors, typography } = useTheme();
+  const styles = useMemo(() => createStyles(colors, typography), [colors, typography]);
   const [exercises, setExercises] = useState(DEFAULT_EXERCISES);
   const [name, setName] = useState('');
   const [weight, setWeight] = useState('');
@@ -520,7 +523,8 @@ export default function HomeScreen({ route, navigation }) {
   );
 }
 
-const styles = StyleSheet.create({
+function createStyles(colors, typography) {
+  return StyleSheet.create({
   screen: {
     flex: 1,
     backgroundColor: colors.background,
@@ -763,4 +767,5 @@ const styles = StyleSheet.create({
     fontSize: 15,
     textAlign: 'center',
   },
-});
+  });
+}

@@ -10,6 +10,7 @@ import {
 import { useFocusEffect } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
 import { LineChart } from 'react-native-chart-kit';
+import { useTheme } from '../context/ThemeContext';
 import { loadExercises } from '../services/storageService';
 import { DEFAULT_EXERCISES } from './HomeScreen';
 import {
@@ -19,10 +20,12 @@ import {
   buildProgressChartData,
   parseSafeNumber,
 } from '../utils/workoutMetrics';
-import { colors, spacing, radii, typography } from '../theme/theme';
+import { spacing, radii } from '../theme/theme';
 
 export default function ProgressScreen({ navigation }) {
   const { width: windowWidth } = useWindowDimensions();
+  const { colors, typography } = useTheme();
+  const styles = useMemo(() => createStyles(colors, typography), [colors, typography]);
   const [exercises, setExercises] = useState([]);
   const [selectedExercise, setSelectedExercise] = useState('');
   const [selectedRange, setSelectedRange] = useState('all');
@@ -247,8 +250,8 @@ export default function ProgressScreen({ navigation }) {
                 backgroundGradientFrom: colors.surface,
                 backgroundGradientTo: colors.surfaceElevated,
                 decimalPlaces: 0,
-                color: (opacity = 1) => `rgba(255, 87, 34, ${opacity})`,
-                labelColor: (opacity = 1) => `rgba(163, 174, 194, ${opacity})`,
+                color: (opacity = 1) => `rgba(${colors.chartStrokeRgb}, ${opacity})`,
+                labelColor: (opacity = 1) => `rgba(${colors.chartLabelRgb}, ${opacity})`,
                 propsForDots: {
                   r: '4',
                   strokeWidth: '2',
@@ -344,7 +347,8 @@ export default function ProgressScreen({ navigation }) {
   );
 }
 
-const styles = StyleSheet.create({
+function createStyles(colors, typography) {
+  return StyleSheet.create({
   screen: {
     flex: 1,
     backgroundColor: colors.background,
@@ -597,4 +601,5 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontWeight: '700',
   },
-});
+  });
+}

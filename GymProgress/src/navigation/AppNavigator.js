@@ -1,3 +1,4 @@
+import { useMemo } from 'react';
 import { View, Text, ActivityIndicator, StyleSheet } from 'react-native';
 import { NavigationContainer } from '@react-navigation/native';
 import {
@@ -7,18 +8,21 @@ import {
 } from '@react-navigation/drawer';
 import { Ionicons } from '@expo/vector-icons';
 
+import { useTheme } from '../context/ThemeContext';
 import { useUser } from '../context/UserContext';
 import OnboardingScreen from '../screens/OnboardingScreen';
 import HomeScreen from '../screens/HomeScreen';
 import RoutinesScreen from '../screens/RoutinesScreen';
 import ProgressScreen from '../screens/ProgressScreen';
 import ProfileScreen from '../screens/ProfileScreen';
-import { colors, spacing, radii, navigationTheme } from '../theme/theme';
+import { spacing, radii } from '../theme/theme';
 
 const Drawer = createDrawerNavigator();
 
 function CustomDrawerContent(props) {
   const { userName } = useUser();
+  const { colors } = useTheme();
+  const styles = useMemo(() => createStyles(colors), [colors]);
 
   return (
     <DrawerContentScrollView
@@ -46,6 +50,8 @@ function CustomDrawerContent(props) {
 
 export default function AppNavigator() {
   const { userName, isLoadingProfile } = useUser();
+  const { colors, navigationTheme } = useTheme();
+  const styles = useMemo(() => createStyles(colors), [colors]);
 
   if (isLoadingProfile) {
     return (
@@ -162,52 +168,54 @@ export default function AppNavigator() {
   );
 }
 
-const styles = StyleSheet.create({
-  loadingContainer: {
-    flex: 1,
-    backgroundColor: colors.background,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  drawerScrollContainer: {
-    flexGrow: 1,
-    backgroundColor: colors.surface,
-  },
-  drawerHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.lg,
-    marginBottom: spacing.sm,
-    borderBottomWidth: 1,
-    borderBottomColor: colors.border,
-  },
-  brandIcon: {
-    width: 44,
-    height: 44,
-    borderRadius: radii.md,
-    backgroundColor: colors.primarySoft,
-    borderWidth: 1,
-    borderColor: colors.primary,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  brandTextContainer: {
-    flex: 1,
-  },
-  brandTitle: {
-    color: colors.textPrimary,
-    fontSize: 18,
-    fontWeight: '700',
-  },
-  brandSubtitle: {
-    color: colors.textMuted,
-    fontSize: 12,
-    marginTop: 2,
-  },
-  drawerListWrapper: {
-    flex: 1,
-    paddingTop: spacing.xs,
-  },
-});
+function createStyles(colors) {
+  return StyleSheet.create({
+    loadingContainer: {
+      flex: 1,
+      backgroundColor: colors.background,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    drawerScrollContainer: {
+      flexGrow: 1,
+      backgroundColor: colors.surface,
+    },
+    drawerHeader: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: spacing.sm,
+      paddingHorizontal: spacing.md,
+      paddingVertical: spacing.lg,
+      marginBottom: spacing.sm,
+      borderBottomWidth: 1,
+      borderBottomColor: colors.border,
+    },
+    brandIcon: {
+      width: 44,
+      height: 44,
+      borderRadius: radii.md,
+      backgroundColor: colors.primarySoft,
+      borderWidth: 1,
+      borderColor: colors.primary,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    brandTextContainer: {
+      flex: 1,
+    },
+    brandTitle: {
+      color: colors.textPrimary,
+      fontSize: 18,
+      fontWeight: '700',
+    },
+    brandSubtitle: {
+      color: colors.textMuted,
+      fontSize: 12,
+      marginTop: 2,
+    },
+    drawerListWrapper: {
+      flex: 1,
+      paddingTop: spacing.xs,
+    },
+  });
+}

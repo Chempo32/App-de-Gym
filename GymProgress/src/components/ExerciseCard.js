@@ -1,7 +1,9 @@
+import { useMemo } from 'react';
 import { View, Text, Pressable, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { useTheme } from '../context/ThemeContext';
 import { parseSafeNumber } from '../utils/workoutMetrics';
-import { colors, spacing, radii, typography } from '../theme/theme';
+import { spacing, radii } from '../theme/theme';
 
 export default function ExerciseCard({
   exercise,
@@ -11,6 +13,9 @@ export default function ExerciseCard({
   onDelete,
   isQuickLogging = false,
 }) {
+  const { colors, typography } = useTheme();
+  const styles = useMemo(() => createStyles(colors, typography), [colors, typography]);
+
   const currentWeight = parseSafeNumber(exercise?.peso, 0);
   const currentReps = exercise?.repeticiones ?? '0';
   const targetReps = exercise?.nuevo_objetivo_repeticiones ?? '—';
@@ -115,130 +120,132 @@ export default function ExerciseCard({
   );
 }
 
-const styles = StyleSheet.create({
-  card: {
-    backgroundColor: colors.surface,
-    borderRadius: radii.lg,
-    borderWidth: 1,
-    borderColor: colors.border,
-    padding: spacing.md,
-    marginBottom: spacing.sm,
-  },
-  headerRow: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    justifyContent: 'space-between',
-    gap: spacing.sm,
-    marginBottom: spacing.sm,
-  },
-  titleBlock: {
-    flex: 1,
-  },
-  exerciseName: {
-    color: colors.textPrimary,
-    fontSize: 17,
-    fontWeight: '700',
-  },
-  dateText: {
-    ...typography.caption,
-    marginTop: 2,
-  },
-  headerActions: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.xs,
-  },
-  deleteButton: {
-    width: 30,
-    height: 30,
-    borderRadius: radii.sm,
-    backgroundColor: colors.dangerSoft,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  deleteButtonPressed: {
-    opacity: 0.75,
-  },
-  prBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    backgroundColor: colors.primarySoft,
-    borderWidth: 1,
-    borderColor: colors.primary,
-    borderRadius: radii.full,
-    paddingHorizontal: spacing.sm,
-    paddingVertical: 4,
-  },
-  newPrBadge: {
-    backgroundColor: colors.successSoft,
-    borderColor: colors.success,
-  },
-  prBadgeText: {
-    color: colors.primary,
-    fontSize: 11,
-    fontWeight: '700',
-  },
-  newPrBadgeText: {
-    color: colors.success,
-  },
-  metricsGrid: {
-    flexDirection: 'row',
-    gap: spacing.xs,
-    marginBottom: spacing.sm,
-  },
-  metricBox: {
-    flex: 1,
-    backgroundColor: colors.surfaceElevated,
-    borderRadius: radii.md,
-    borderWidth: 1,
-    borderColor: colors.border,
-    paddingVertical: spacing.sm,
-    paddingHorizontal: 6,
-    alignItems: 'center',
-  },
-  metricLabel: {
-    color: colors.textMuted,
-    fontSize: 11,
-    fontWeight: '600',
-    textTransform: 'uppercase',
-    marginBottom: 4,
-  },
-  metricValue: {
-    color: colors.textPrimary,
-    fontSize: 16,
-    fontWeight: '700',
-  },
-  metricValueAccent: {
-    color: colors.primary,
-    fontSize: 16,
-    fontWeight: '700',
-  },
-  metricSub: {
-    color: colors.textSecondary,
-    fontSize: 10,
-    marginTop: 2,
-  },
-  quickLogButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
-    backgroundColor: colors.primarySoft,
-    borderWidth: 1,
-    borderColor: colors.primary,
-    borderRadius: radii.md,
-    paddingVertical: 10,
-  },
-  quickLogButtonPressed: {
-    opacity: 0.85,
-  },
-  quickLogButtonDisabled: {
-    opacity: 0.6,
-  },
-  quickLogButtonText: {
-    color: colors.primary,
-    fontSize: 13,
-    fontWeight: '700',
-  },
-});
+function createStyles(colors, typography) {
+  return StyleSheet.create({
+    card: {
+      backgroundColor: colors.surface,
+      borderRadius: radii.lg,
+      borderWidth: 1,
+      borderColor: colors.border,
+      padding: spacing.md,
+      marginBottom: spacing.sm,
+    },
+    headerRow: {
+      flexDirection: 'row',
+      alignItems: 'flex-start',
+      justifyContent: 'space-between',
+      gap: spacing.sm,
+      marginBottom: spacing.sm,
+    },
+    titleBlock: {
+      flex: 1,
+    },
+    exerciseName: {
+      color: colors.textPrimary,
+      fontSize: 17,
+      fontWeight: '700',
+    },
+    dateText: {
+      ...typography.caption,
+      marginTop: 2,
+    },
+    headerActions: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: spacing.xs,
+    },
+    deleteButton: {
+      width: 30,
+      height: 30,
+      borderRadius: radii.sm,
+      backgroundColor: colors.dangerSoft,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    deleteButtonPressed: {
+      opacity: 0.75,
+    },
+    prBadge: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 4,
+      backgroundColor: colors.primarySoft,
+      borderWidth: 1,
+      borderColor: colors.primary,
+      borderRadius: radii.full,
+      paddingHorizontal: spacing.sm,
+      paddingVertical: 4,
+    },
+    newPrBadge: {
+      backgroundColor: colors.successSoft,
+      borderColor: colors.success,
+    },
+    prBadgeText: {
+      color: colors.primary,
+      fontSize: 11,
+      fontWeight: '700',
+    },
+    newPrBadgeText: {
+      color: colors.success,
+    },
+    metricsGrid: {
+      flexDirection: 'row',
+      gap: spacing.xs,
+      marginBottom: spacing.sm,
+    },
+    metricBox: {
+      flex: 1,
+      backgroundColor: colors.surfaceElevated,
+      borderRadius: radii.md,
+      borderWidth: 1,
+      borderColor: colors.border,
+      paddingVertical: spacing.sm,
+      paddingHorizontal: 6,
+      alignItems: 'center',
+    },
+    metricLabel: {
+      color: colors.textMuted,
+      fontSize: 11,
+      fontWeight: '600',
+      textTransform: 'uppercase',
+      marginBottom: 4,
+    },
+    metricValue: {
+      color: colors.textPrimary,
+      fontSize: 16,
+      fontWeight: '700',
+    },
+    metricValueAccent: {
+      color: colors.primary,
+      fontSize: 16,
+      fontWeight: '700',
+    },
+    metricSub: {
+      color: colors.textSecondary,
+      fontSize: 10,
+      marginTop: 2,
+    },
+    quickLogButton: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: 6,
+      backgroundColor: colors.primarySoft,
+      borderWidth: 1,
+      borderColor: colors.primary,
+      borderRadius: radii.md,
+      paddingVertical: 10,
+    },
+    quickLogButtonPressed: {
+      opacity: 0.85,
+    },
+    quickLogButtonDisabled: {
+      opacity: 0.6,
+    },
+    quickLogButtonText: {
+      color: colors.primary,
+      fontSize: 13,
+      fontWeight: '700',
+    },
+  });
+}
