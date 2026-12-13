@@ -1,4 +1,4 @@
-import { View, Text, StyleSheet } from 'react-native';
+import { View, Text, ActivityIndicator, StyleSheet } from 'react-native';
 import { NavigationContainer } from '@react-navigation/native';
 import {
   createDrawerNavigator,
@@ -7,6 +7,8 @@ import {
 } from '@react-navigation/drawer';
 import { Ionicons } from '@expo/vector-icons';
 
+import { useUser } from '../context/UserContext';
+import OnboardingScreen from '../screens/OnboardingScreen';
 import HomeScreen from '../screens/HomeScreen';
 import RoutinesScreen from '../screens/RoutinesScreen';
 import ProgressScreen from '../screens/ProgressScreen';
@@ -16,6 +18,8 @@ import { colors, spacing, radii, navigationTheme } from '../theme/theme';
 const Drawer = createDrawerNavigator();
 
 function CustomDrawerContent(props) {
+  const { userName } = useUser();
+
   return (
     <DrawerContentScrollView
       {...props}
@@ -25,9 +29,11 @@ function CustomDrawerContent(props) {
         <View style={styles.brandIcon}>
           <Ionicons name="barbell" size={24} color={colors.primary} />
         </View>
-        <View>
+        <View style={styles.brandTextContainer}>
           <Text style={styles.brandTitle}>GymProgress</Text>
-          <Text style={styles.brandSubtitle}>Entrenamiento y Progreso</Text>
+          <Text style={styles.brandSubtitle} numberOfLines={1}>
+            {userName ? `Hola, ${userName}` : 'Entrenamiento y Progreso'}
+          </Text>
         </View>
       </View>
 
@@ -39,6 +45,20 @@ function CustomDrawerContent(props) {
 }
 
 export default function AppNavigator() {
+  const { userName, isLoadingProfile } = useUser();
+
+  if (isLoadingProfile) {
+    return (
+      <View style={styles.loadingContainer}>
+        <ActivityIndicator size="large" color={colors.primary} />
+      </View>
+    );
+  }
+
+  if (!userName) {
+    return <OnboardingScreen />;
+  }
+
   return (
     <NavigationContainer theme={navigationTheme}>
       <Drawer.Navigator
@@ -143,6 +163,12 @@ export default function AppNavigator() {
 }
 
 const styles = StyleSheet.create({
+  loadingContainer: {
+    flex: 1,
+    backgroundColor: colors.background,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   drawerScrollContainer: {
     flexGrow: 1,
     backgroundColor: colors.surface,
@@ -166,6 +192,9 @@ const styles = StyleSheet.create({
     borderColor: colors.primary,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  brandTextContainer: {
+    flex: 1,
   },
   brandTitle: {
     color: colors.textPrimary,

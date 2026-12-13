@@ -2,6 +2,7 @@ import { StyleSheet } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
+import { UserProvider } from './src/context/UserContext';
 import AppNavigator from './src/navigation/AppNavigator';
 import { colors } from './src/theme/theme';
 
@@ -10,7 +11,9 @@ export default function App() {
     <GestureHandlerRootView style={styles.root}>
       <SafeAreaProvider>
         <StatusBar style="light" />
-        <AppNavigator />
+        <UserProvider>
+          <AppNavigator />
+        </UserProvider>
       </SafeAreaProvider>
     </GestureHandlerRootView>
   );
