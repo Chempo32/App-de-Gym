@@ -1,4 +1,4 @@
-import { useState, useCallback, useEffect } from 'react';
+import { useState, useCallback, useEffect, useMemo } from 'react';
 import {
   Text,
   View,
@@ -14,6 +14,8 @@ import { useFocusEffect } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
 import { useUser } from '../context/UserContext';
 import { loadExercises, appendExercise } from '../services/storageService';
+import ExerciseCard from '../components/ExerciseCard';
+import { getExercisePRInsights, normalizeExerciseName } from '../utils/workoutMetrics';
 import { colors, spacing, radii, typography } from '../theme/theme';
 
 export const DEFAULT_EXERCISES = [
@@ -40,6 +42,9 @@ export default function HomeScreen({ route, navigation }) {
   const [weight, setWeight] = useState('');
   const [reps, setReps] = useState('');
   const [targetReps, setTargetReps] = useState('');
+  const [sets, setSets] = useState('3');
+  const [restSeconds, setRestSeconds] = useState('90');
+  const [quickLoggingId, setQuickLoggingId] = useState(null);
 
   // Active routine template session state (preloaded from RoutinesScreen without wiping history)
   const [activeSession, setActiveSession] = useState(null);
@@ -93,6 +98,9 @@ export default function HomeScreen({ route, navigation }) {
     }, [])
   );
 
+  const prInsights = useMemo(() => getExercisePRInsights(exercises), [exercises]);
+  const displayedExercises = useMemo(() => [...exercises].reverse(), [exercises]);
+
   const handleFinishSession = () => {
     setActiveSession(null);
     setSelectedTemplateExerciseId(null);
@@ -128,6 +136,8 @@ export default function HomeScreen({ route, navigation }) {
     setWeight('');
     setReps('');
     setTargetReps('');
+    setSets('3');
+    setRestSeconds('90');
   };
 
   const handleRegisterExercise = async () => {
@@ -136,14 +146,18 @@ export default function HomeScreen({ route, navigation }) {
       return;
     }
 
-    // Preserve exact AsyncStorage record field names under 'ejercicios'
+    const now = new Date();
+    // Preserve exact legacy AsyncStorage keys and add backward-compatible optional fields
     const newEntry = {
-      id: new Date().getTime(),
-      fecha: new Date().toLocaleDateString(),
-      nombre: name,
-      peso: weight,
-      repeticiones: reps,
-      nuevo_objetivo_repeticiones: targetReps,
+      id: now.getTime(),
+      fecha: now.toLocaleDateString(),
+      createdAt: now.toISOString(),
+      nombre: name.trim(),
+      peso: weight.trim(),
+      repeticiones: reps.trim(),
+      nuevo_objetivo_repeticiones: targetReps.trim(),
+      series: sets.trim() || '1',
+      descanso: restSeconds.trim() || '90',
     };
 
     const result = await appendExercise(newEntry, exercises);
@@ -155,6 +169,41 @@ export default function HomeScreen({ route, navigation }) {
     }
 
     resetFormAfterSave(selectedTemplateExerciseId);
+  };
+
+  const handleQuickLogSet = async (sourceExercise) => {
+    if (!sourceExercise) return;
+    setQuickLoggingId(sourceExercise.id);
+
+    const now = new Date();
+    const quickEntry = {
+      id: now.getTime(),
+      fecha: now.toLocaleDateString(),
+      createdAt: now.toISOString(),
+      nombre: sourceExercise.nombre,
+      peso: String(sourceExercise.peso ?? '0'),
+      repeticiones: String(sourceExercise.repeticiones ?? '0'),
+      nuevo_objetivo_repeticiones: String(sourceExercise.nuevo_objetivo_repeticiones ?? '0'),
+      series: '1',
+      descanso:
+        sourceExercise.descanso !== undefined && sourceExercise.descanso !== null
+          ? String(sourceExercise.descanso)
+          : '90',
+    };
+
+    const result = await appendExercise(quickEntry, exercises);
+    setQuickLoggingId(null);
+    setExercises(result.exercises);
+
+    if (!result.ok) {
+      Alert.alert('Error', 'No se pudo registrar la serie rápida en el dispositivo.');
+      return;
+    }
+
+    Alert.alert(
+      'Serie registrada',
+      `Se agregó +1 serie de ${quickEntry.nombre} (${quickEntry.peso} kg × ${quickEntry.repeticiones} reps).`
+    );
   };
 
   return (
@@ -276,35 +325,66 @@ export default function HomeScreen({ route, navigation }) {
             onChangeText={setName}
           />
 
-          <Text style={styles.label}>Peso (kg):</Text>
-          <TextInput
-            style={styles.input}
-            placeholder="Ej. 25"
-            placeholderTextColor={colors.textMuted}
-            keyboardType="numeric"
-            value={weight}
-            onChangeText={setWeight}
-          />
+          <View style={styles.rowInputs}>
+            <View style={styles.halfCol}>
+              <Text style={styles.label}>Peso (kg):</Text>
+              <TextInput
+                style={styles.input}
+                placeholder="Ej. 60"
+                placeholderTextColor={colors.textMuted}
+                keyboardType="numeric"
+                value={weight}
+                onChangeText={setWeight}
+              />
+            </View>
+            <View style={styles.halfCol}>
+              <Text style={styles.label}>Repeticiones:</Text>
+              <TextInput
+                style={styles.input}
+                placeholder="Ej. 10"
+                placeholderTextColor={colors.textMuted}
+                keyboardType="numeric"
+                value={reps}
+                onChangeText={setReps}
+              />
+            </View>
+          </View>
 
-          <Text style={styles.label}>Repeticiones:</Text>
-          <TextInput
-            style={styles.input}
-            placeholder="Ej. 10"
-            placeholderTextColor={colors.textMuted}
-            keyboardType="numeric"
-            value={reps}
-            onChangeText={setReps}
-          />
-
-          <Text style={styles.label}>Objetivo Nuevo:</Text>
-          <TextInput
-            style={styles.input}
-            placeholder="Ej. 12"
-            placeholderTextColor={colors.textMuted}
-            keyboardType="numeric"
-            value={targetReps}
-            onChangeText={setTargetReps}
-          />
+          <View style={styles.rowInputs}>
+            <View style={styles.thirdCol}>
+              <Text style={styles.label}>Series:</Text>
+              <TextInput
+                style={styles.input}
+                placeholder="3"
+                placeholderTextColor={colors.textMuted}
+                keyboardType="numeric"
+                value={sets}
+                onChangeText={setSets}
+              />
+            </View>
+            <View style={styles.thirdCol}>
+              <Text style={styles.label}>Descanso (s):</Text>
+              <TextInput
+                style={styles.input}
+                placeholder="90"
+                placeholderTextColor={colors.textMuted}
+                keyboardType="numeric"
+                value={restSeconds}
+                onChangeText={setRestSeconds}
+              />
+            </View>
+            <View style={styles.thirdCol}>
+              <Text style={styles.label}>Meta reps:</Text>
+              <TextInput
+                style={styles.input}
+                placeholder="12"
+                placeholderTextColor={colors.textMuted}
+                keyboardType="numeric"
+                value={targetReps}
+                onChangeText={setTargetReps}
+              />
+            </View>
+          </View>
 
           <Pressable
             style={({ pressed }) => [
@@ -324,24 +404,22 @@ export default function HomeScreen({ route, navigation }) {
           </View>
         </View>
 
-        {exercises.map((exercise) => (
-          <View key={exercise.id} style={styles.exerciseCard}>
-            <View style={styles.exerciseTopRow}>
-              <Text style={styles.exerciseName}>{exercise.nombre}</Text>
-              <View style={styles.goalPill}>
-                <Text style={styles.goalPillText}>
-                  Meta: {exercise.nuevo_objetivo_repeticiones} reps
-                </Text>
-              </View>
-            </View>
-            <Text style={styles.exerciseMeta}>
-              Peso: {exercise.peso} kg  ·  Reps: {exercise.repeticiones}
-            </Text>
-            {exercise.fecha ? (
-              <Text style={styles.exerciseDate}>Registrado: {exercise.fecha}</Text>
-            ) : null}
-          </View>
-        ))}
+        {displayedExercises.map((exercise) => {
+          const normalizedKey = normalizeExerciseName(exercise.nombre);
+          const previousPR = prInsights.previousPRByEntryId[String(exercise.id)] ?? null;
+          const overallPR = prInsights.overallMaxByName[normalizedKey] ?? null;
+
+          return (
+            <ExerciseCard
+              key={exercise.id}
+              exercise={exercise}
+              previousPR={previousPR}
+              overallPR={overallPR}
+              onQuickLogSet={handleQuickLogSet}
+              isQuickLogging={quickLoggingId === exercise.id}
+            />
+          );
+        })}
       </ScrollView>
     </KeyboardAvoidingView>
   );
@@ -502,6 +580,16 @@ const styles = StyleSheet.create({
     ...typography.label,
     marginBottom: spacing.xs,
   },
+  rowInputs: {
+    flexDirection: 'row',
+    gap: spacing.sm,
+  },
+  halfCol: {
+    flex: 1,
+  },
+  thirdCol: {
+    flex: 1,
+  },
   input: {
     backgroundColor: colors.surfaceElevated,
     color: colors.textPrimary,
@@ -550,45 +638,5 @@ const styles = StyleSheet.create({
     color: colors.primary,
     fontSize: 13,
     fontWeight: '700',
-  },
-  exerciseCard: {
-    backgroundColor: colors.surface,
-    borderRadius: radii.md,
-    borderWidth: 1,
-    borderColor: colors.border,
-    padding: spacing.md,
-    marginBottom: spacing.sm,
-  },
-  exerciseTopRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: spacing.sm,
-    marginBottom: spacing.xs,
-  },
-  exerciseName: {
-    color: colors.textPrimary,
-    fontSize: 17,
-    fontWeight: '700',
-    flexShrink: 1,
-  },
-  goalPill: {
-    backgroundColor: colors.primarySoft,
-    borderRadius: radii.full,
-    paddingHorizontal: spacing.sm,
-    paddingVertical: 4,
-  },
-  goalPillText: {
-    color: colors.primary,
-    fontSize: 12,
-    fontWeight: '700',
-  },
-  exerciseMeta: {
-    color: colors.textSecondary,
-    fontSize: 15,
-  },
-  exerciseDate: {
-    ...typography.caption,
-    marginTop: spacing.xs,
   },
 });
