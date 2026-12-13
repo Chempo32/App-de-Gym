@@ -9,13 +9,16 @@ import {
   saveRoutineTemplate,
   deleteRoutineTemplate,
 } from '../services/routineTemplateService';
+import { useTheme } from '../context/ThemeContext';
 import TemplateBuilderModal from '../components/TemplateBuilderModal';
 import ExerciseCard from '../components/ExerciseCard';
 import { getExercisePRInsights, normalizeExerciseName } from '../utils/workoutMetrics';
 import { DEFAULT_EXERCISES } from './HomeScreen';
-import { colors, spacing, radii, typography } from '../theme/theme';
+import { spacing, radii } from '../theme/theme';
 
 export default function RoutinesScreen({ navigation }) {
+  const { colors, typography } = useTheme();
+  const styles = useMemo(() => createStyles(colors, typography), [colors, typography]);
   const [templates, setTemplates] = useState(DEFAULT_ROUTINE_TEMPLATES);
   const [exercises, setExercises] = useState([]);
   const [isBuilderOpen, setIsBuilderOpen] = useState(false);
@@ -284,7 +287,8 @@ export default function RoutinesScreen({ navigation }) {
   );
 }
 
-const styles = StyleSheet.create({
+function createStyles(colors, typography) {
+  return StyleSheet.create({
   screen: {
     flex: 1,
     backgroundColor: colors.background,
@@ -455,4 +459,5 @@ const styles = StyleSheet.create({
     fontSize: 15,
     textAlign: 'center',
   },
-});
+  });
+}

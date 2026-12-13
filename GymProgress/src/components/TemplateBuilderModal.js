@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useMemo } from 'react';
 import {
   Modal,
   View,
@@ -12,9 +12,13 @@ import {
   Platform,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { colors, spacing, radii, typography } from '../theme/theme';
+import { useTheme } from '../context/ThemeContext';
+import { spacing, radii } from '../theme/theme';
 
 export default function TemplateBuilderModal({ visible, onClose, onSave }) {
+  const { colors, typography } = useTheme();
+  const styles = useMemo(() => createStyles(colors, typography), [colors, typography]);
+
   const [templateName, setTemplateName] = useState('');
   const [muscleGroup, setMuscleGroup] = useState('');
   const [exerciseName, setExerciseName] = useState('');
@@ -71,7 +75,6 @@ export default function TemplateBuilderModal({ visible, onClose, onSave }) {
     }
 
     let finalExercises = [...draftExercises];
-    // Include pending exercise input if the user typed it without tapping "+ Agregar"
     if (exerciseName.trim()) {
       finalExercises.push({
         id: `draft-${Date.now()}-pending`,
@@ -217,7 +220,7 @@ export default function TemplateBuilderModal({ visible, onClose, onSave }) {
                       onPress={() => handleRemoveDraftExercise(item.id)}
                       hitSlop={8}
                     >
-                      <Ionicons name="trash-outline" size={20} color={colors.danger} />
+                      <Ionicons name="trash-outline" size={20} color={colors.dangerMuted} />
                     </Pressable>
                   </View>
                 ))}
@@ -242,137 +245,139 @@ export default function TemplateBuilderModal({ visible, onClose, onSave }) {
   );
 }
 
-const styles = StyleSheet.create({
-  overlay: {
-    flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.72)',
-    justifyContent: 'flex-end',
-  },
-  sheet: {
-    backgroundColor: colors.surface,
-    borderTopLeftRadius: radii.lg,
-    borderTopRightRadius: radii.lg,
-    borderTopWidth: 1,
-    borderColor: colors.borderStrong,
-    maxHeight: '88%',
-  },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.md,
-    borderBottomWidth: 1,
-    borderColor: colors.border,
-  },
-  headerTitle: {
-    ...typography.subtitle,
-  },
-  scrollContent: {
-    padding: spacing.lg,
-    paddingBottom: spacing.md,
-  },
-  subHeader: {
-    color: colors.textPrimary,
-    fontSize: 16,
-    fontWeight: '700',
-    marginBottom: spacing.sm,
-  },
-  label: {
-    ...typography.label,
-    marginBottom: spacing.xs,
-  },
-  input: {
-    backgroundColor: colors.surfaceElevated,
-    color: colors.textPrimary,
-    fontSize: 15,
-    borderWidth: 1,
-    borderColor: colors.borderStrong,
-    borderRadius: radii.md,
-    paddingHorizontal: spacing.md,
-    paddingVertical: 10,
-    marginBottom: spacing.sm,
-  },
-  rowInputs: {
-    flexDirection: 'row',
-    gap: spacing.sm,
-  },
-  thirdCol: {
-    flex: 1,
-  },
-  divider: {
-    height: 1,
-    backgroundColor: colors.border,
-    marginVertical: spacing.md,
-  },
-  secondaryButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: spacing.xs,
-    borderWidth: 1,
-    borderColor: colors.primary,
-    backgroundColor: colors.primarySoft,
-    borderRadius: radii.md,
-    paddingVertical: 11,
-    marginTop: spacing.xs,
-  },
-  secondaryButtonPressed: {
-    opacity: 0.85,
-  },
-  secondaryButtonText: {
-    color: colors.primary,
-    fontSize: 14,
-    fontWeight: '700',
-  },
-  draftList: {
-    marginTop: spacing.md,
-  },
-  draftListTitle: {
-    ...typography.label,
-    marginBottom: spacing.xs,
-  },
-  draftRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    backgroundColor: colors.surfaceElevated,
-    borderRadius: radii.md,
-    borderWidth: 1,
-    borderColor: colors.border,
-    padding: spacing.sm,
-    marginBottom: spacing.xs,
-  },
-  draftInfo: {
-    flex: 1,
-    marginRight: spacing.sm,
-  },
-  draftName: {
-    color: colors.textPrimary,
-    fontSize: 15,
-    fontWeight: '600',
-  },
-  draftMeta: {
-    ...typography.caption,
-    marginTop: 2,
-  },
-  footer: {
-    padding: spacing.md,
-    borderTopWidth: 1,
-    borderColor: colors.border,
-  },
-  primaryButton: {
-    backgroundColor: colors.primary,
-    borderRadius: radii.md,
-    paddingVertical: 14,
-    alignItems: 'center',
-  },
-  primaryButtonPressed: {
-    backgroundColor: colors.primaryPressed,
-  },
-  primaryButtonText: {
-    color: colors.onPrimary,
-    fontSize: 16,
-    fontWeight: '700',
-  },
-});
+function createStyles(colors, typography) {
+  return StyleSheet.create({
+    overlay: {
+      flex: 1,
+      backgroundColor: colors.overlay,
+      justifyContent: 'flex-end',
+    },
+    sheet: {
+      backgroundColor: colors.surface,
+      borderTopLeftRadius: radii.lg,
+      borderTopRightRadius: radii.lg,
+      borderTopWidth: 1,
+      borderColor: colors.borderStrong,
+      maxHeight: '88%',
+    },
+    header: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      paddingHorizontal: spacing.lg,
+      paddingVertical: spacing.md,
+      borderBottomWidth: 1,
+      borderColor: colors.border,
+    },
+    headerTitle: {
+      ...typography.subtitle,
+    },
+    scrollContent: {
+      padding: spacing.lg,
+      paddingBottom: spacing.md,
+    },
+    subHeader: {
+      color: colors.textPrimary,
+      fontSize: 16,
+      fontWeight: '700',
+      marginBottom: spacing.sm,
+    },
+    label: {
+      ...typography.label,
+      marginBottom: spacing.xs,
+    },
+    input: {
+      backgroundColor: colors.surfaceElevated,
+      color: colors.textPrimary,
+      fontSize: 15,
+      borderWidth: 1,
+      borderColor: colors.borderStrong,
+      borderRadius: radii.md,
+      paddingHorizontal: spacing.md,
+      paddingVertical: 10,
+      marginBottom: spacing.sm,
+    },
+    rowInputs: {
+      flexDirection: 'row',
+      gap: spacing.sm,
+    },
+    thirdCol: {
+      flex: 1,
+    },
+    divider: {
+      height: 1,
+      backgroundColor: colors.border,
+      marginVertical: spacing.md,
+    },
+    secondaryButton: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: spacing.xs,
+      borderWidth: 1,
+      borderColor: colors.primary,
+      backgroundColor: colors.primarySoft,
+      borderRadius: radii.md,
+      paddingVertical: 11,
+      marginTop: spacing.xs,
+    },
+    secondaryButtonPressed: {
+      opacity: 0.85,
+    },
+    secondaryButtonText: {
+      color: colors.primary,
+      fontSize: 14,
+      fontWeight: '700',
+    },
+    draftList: {
+      marginTop: spacing.md,
+    },
+    draftListTitle: {
+      ...typography.label,
+      marginBottom: spacing.xs,
+    },
+    draftRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      backgroundColor: colors.surfaceElevated,
+      borderRadius: radii.md,
+      borderWidth: 1,
+      borderColor: colors.border,
+      padding: spacing.sm,
+      marginBottom: spacing.xs,
+    },
+    draftInfo: {
+      flex: 1,
+      marginRight: spacing.sm,
+    },
+    draftName: {
+      color: colors.textPrimary,
+      fontSize: 15,
+      fontWeight: '600',
+    },
+    draftMeta: {
+      ...typography.caption,
+      marginTop: 2,
+    },
+    footer: {
+      padding: spacing.md,
+      borderTopWidth: 1,
+      borderColor: colors.border,
+    },
+    primaryButton: {
+      backgroundColor: colors.primary,
+      borderRadius: radii.md,
+      paddingVertical: 14,
+      alignItems: 'center',
+    },
+    primaryButtonPressed: {
+      backgroundColor: colors.primaryPressed,
+    },
+    primaryButtonText: {
+      color: colors.onPrimary,
+      fontSize: 16,
+      fontWeight: '700',
+    },
+  });
+}
