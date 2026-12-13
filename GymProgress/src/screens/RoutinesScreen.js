@@ -1,8 +1,8 @@
-import { useState, useCallback } from 'react';
+import { useState, useCallback, useMemo } from 'react';
 import { Text, View, ScrollView, Pressable, Alert, StyleSheet } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
-import { loadExercises } from '../services/storageService';
+import { loadExercises, appendExercise } from '../services/storageService';
 import {
   DEFAULT_ROUTINE_TEMPLATES,
   loadRoutineTemplates,
@@ -10,6 +10,8 @@ import {
   deleteRoutineTemplate,
 } from '../services/routineTemplateService';
 import TemplateBuilderModal from '../components/TemplateBuilderModal';
+import ExerciseCard from '../components/ExerciseCard';
+import { getExercisePRInsights, normalizeExerciseName } from '../utils/workoutMetrics';
 import { DEFAULT_EXERCISES } from './HomeScreen';
 import { colors, spacing, radii, typography } from '../theme/theme';
 
@@ -17,6 +19,7 @@ export default function RoutinesScreen({ navigation }) {
   const [templates, setTemplates] = useState(DEFAULT_ROUTINE_TEMPLATES);
   const [exercises, setExercises] = useState([]);
   const [isBuilderOpen, setIsBuilderOpen] = useState(false);
+  const [quickLoggingId, setQuickLoggingId] = useState(null);
 
   useFocusEffect(
     useCallback(() => {
@@ -40,6 +43,9 @@ export default function RoutinesScreen({ navigation }) {
       };
     }, [])
   );
+
+  const prInsights = useMemo(() => getExercisePRInsights(exercises), [exercises]);
+  const displayedExercises = useMemo(() => [...exercises].reverse(), [exercises]);
 
   const handleSaveTemplate = async (templateInput) => {
     const result = await saveRoutineTemplate(templateInput);
@@ -80,6 +86,41 @@ export default function RoutinesScreen({ navigation }) {
       activeTemplate: template,
       sessionNonce: Date.now(),
     });
+  };
+
+  const handleQuickLogSet = async (sourceExercise) => {
+    if (!sourceExercise) return;
+    setQuickLoggingId(sourceExercise.id);
+
+    const now = new Date();
+    const quickEntry = {
+      id: now.getTime(),
+      fecha: now.toLocaleDateString(),
+      createdAt: now.toISOString(),
+      nombre: sourceExercise.nombre,
+      peso: String(sourceExercise.peso ?? '0'),
+      repeticiones: String(sourceExercise.repeticiones ?? '0'),
+      nuevo_objetivo_repeticiones: String(sourceExercise.nuevo_objetivo_repeticiones ?? '0'),
+      series: '1',
+      descanso:
+        sourceExercise.descanso !== undefined && sourceExercise.descanso !== null
+          ? String(sourceExercise.descanso)
+          : '90',
+    };
+
+    const result = await appendExercise(quickEntry, exercises);
+    setQuickLoggingId(null);
+    setExercises(result.exercises);
+
+    if (!result.ok) {
+      Alert.alert('Error', 'No se pudo registrar la serie rápida en el dispositivo.');
+      return;
+    }
+
+    Alert.alert(
+      'Serie registrada',
+      `Se agregó +1 serie de ${quickEntry.nombre} (${quickEntry.peso} kg × ${quickEntry.repeticiones} reps).`
+    );
   };
 
   return (
@@ -172,28 +213,29 @@ export default function RoutinesScreen({ navigation }) {
           Historial registrado ({exercises.length})
         </Text>
 
-        {exercises.length === 0 ? (
+        {displayedExercises.length === 0 ? (
           <View style={styles.emptyCard}>
             <Text style={styles.emptyText}>
               Aún no tienes ejercicios guardados. Inicia una plantilla o registra uno desde Inicio.
             </Text>
           </View>
         ) : (
-          exercises.map((exercise) => (
-            <View key={exercise.id} style={styles.routineCard}>
-              <Text style={styles.routineName}>{exercise.nombre}</Text>
-              <View style={styles.metricsRow}>
-                <Text style={styles.metricText}>Peso: {exercise.peso} kg</Text>
-                <Text style={styles.metricText}>Reps: {exercise.repeticiones}</Text>
-                <Text style={styles.accentMetric}>
-                  Meta: {exercise.nuevo_objetivo_repeticiones}
-                </Text>
-              </View>
-              {exercise.fecha ? (
-                <Text style={styles.dateText}>Fecha: {exercise.fecha}</Text>
-              ) : null}
-            </View>
-          ))
+          displayedExercises.map((exercise) => {
+            const normalizedKey = normalizeExerciseName(exercise.nombre);
+            const previousPR = prInsights.previousPRByEntryId[String(exercise.id)] ?? null;
+            const overallPR = prInsights.overallMaxByName[normalizedKey] ?? null;
+
+            return (
+              <ExerciseCard
+                key={exercise.id}
+                exercise={exercise}
+                previousPR={previousPR}
+                overallPR={overallPR}
+                onQuickLogSet={handleQuickLogSet}
+                isQuickLogging={quickLoggingId === exercise.id}
+              />
+            );
+          })
         )}
       </ScrollView>
 
@@ -365,37 +407,5 @@ const styles = StyleSheet.create({
     color: colors.textSecondary,
     fontSize: 15,
     textAlign: 'center',
-  },
-  routineCard: {
-    backgroundColor: colors.surface,
-    borderRadius: radii.md,
-    borderWidth: 1,
-    borderColor: colors.border,
-    padding: spacing.md,
-    marginBottom: spacing.sm,
-  },
-  routineName: {
-    color: colors.textPrimary,
-    fontSize: 17,
-    fontWeight: '700',
-    marginBottom: spacing.xs,
-  },
-  metricsRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: spacing.md,
-  },
-  metricText: {
-    color: colors.textSecondary,
-    fontSize: 14,
-  },
-  accentMetric: {
-    color: colors.primary,
-    fontSize: 14,
-    fontWeight: '700',
-  },
-  dateText: {
-    ...typography.caption,
-    marginTop: spacing.xs,
   },
 });
